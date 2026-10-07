@@ -7,10 +7,12 @@ import (
 	"image"
 	"os"
 	"strings"
+	"time"
 
 	"github.com/mattn/go-sixel"
 	xdraw "golang.org/x/image/draw"
 	"golang.org/x/sys/unix"
+	"golang.org/x/term"
 )
 
 // Sixel cover art. Half blocks give a 2-pixels-per-cell picture; foot speaks
@@ -22,6 +24,62 @@ import (
 // that line carries a marker derived from all the lines under the art: when
 // any of them changes, the last line changes too, is rewritten after them,
 // and the picture is drawn again on top.
+
+// probeSixel asks the terminal what it supports (DA1) and reports whether
+// Sixel graphics is among it. foot often runs with TERM=xterm-256color, so
+// the name alone is not enough. Call it before the TUI owns the terminal.
+func probeSixel() bool {
+	in, out := int(os.Stdin.Fd()), int(os.Stdout.Fd())
+	if !term.IsTerminal(in) || !term.IsTerminal(out) {
+		return false
+	}
+	old, err := term.MakeRaw(in)
+	if err != nil {
+		return false
+	}
+	defer term.Restore(in, old)
+	if _, err := os.Stdout.WriteString("\x1b[c"); err != nil {
+		return false
+	}
+	var reply []byte
+	deadline := time.Now().Add(300 * time.Millisecond)
+	for time.Now().Before(deadline) {
+		fds := []unix.PollFd{{Fd: int32(in), Events: unix.POLLIN}}
+		if n, err := unix.Poll(fds, int(time.Until(deadline).Milliseconds())+1); n <= 0 || err != nil {
+			break
+		}
+		buf := make([]byte, 128)
+		n, err := unix.Read(in, buf)
+		if n <= 0 || err != nil {
+			break
+		}
+		reply = append(reply, buf[:n]...)
+		if ok, done := parseDA1(reply); done {
+			return ok
+		}
+	}
+	return false
+}
+
+// parseDA1 reads a primary device attributes reply, ESC [ ? 62 ; 4 ; ... c,
+// where attribute 4 means Sixel. done is false until the reply is complete.
+func parseDA1(b []byte) (sixel, done bool) {
+	i := bytes.Index(b, []byte("\x1b[?"))
+	if i < 0 {
+		return false, false
+	}
+	rest := b[i+3:]
+	j := bytes.IndexByte(rest, 'c')
+	if j < 0 {
+		return false, false
+	}
+	for _, p := range strings.Split(string(rest[:j]), ";") {
+		if p == "4" {
+			return true, true
+		}
+	}
+	return false, true
+}
 
 // cellPixels returns the terminal cell size in pixels when Sixel can be used.
 func cellPixels() (w, h int, ok bool) {
@@ -51,6 +109,18 @@ func encodeSixel(img image.Image, pw, ph int) string {
 	enc := sixel.NewEncoder(&buf)
 	enc.Dither = true
 	if err := enc.Encode(dst); err != nil {
+		return ""
+	}
+	return strings.TrimRight(buf.String(), "\n")
+}
+
+// encodeSixelImage encodes a picture as is, without scaling or dithering, so
+// text keeps its edges; fully transparent pixels leave the screen showing.
+func encodeSixelImage(img image.Image) string {
+	var buf bytes.Buffer
+	enc := sixel.NewEncoder(&buf)
+	enc.Transparent = true
+	if err := enc.Encode(img); err != nil {
 		return ""
 	}
 	return strings.TrimRight(buf.String(), "\n")

@@ -167,7 +167,7 @@ type model struct {
 
 	// Big lyrics in the visualizer: an index into lyricSizes, and rendered lines.
 	lyrSize  int
-	bigCache map[string][]string
+	bigCache map[string]*bigBlock
 }
 
 type styles struct {
@@ -187,7 +187,7 @@ func newModel() model {
 	return model{
 		th: th, input: in, spin: sp, artTint: th.Magenta, artCache: map[string][]string{},
 		sixelCache: map[string]string{}, an: NewAnalyzer(), kar: NewKaraoke(),
-		lyrSize: loadLyricSize(), bigCache: map[string][]string{}, vizStyle: loadVizStyle(),
+		lyrSize: loadLyricSize(), bigCache: map[string]*bigBlock{}, vizStyle: loadVizStyle(),
 		bars: make([]float64, numBands), peaks: make([]float64, numBands),
 		s: styles{
 			fg:     lipgloss.NewStyle().Foreground(lipgloss.Color(th.Fg)),
@@ -295,7 +295,7 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	case tea.WindowSizeMsg:
 		m.w, m.h = msg.Width, msg.Height
 		m.artCache = map[string][]string{}
-		m.bigCache = map[string][]string{}
+		m.bigCache = map[string]*bigBlock{}
 		m.cellW, m.cellH, m.sixelOK = cellPixels()
 		return m, nil
 

@@ -2,6 +2,7 @@ package main
 
 import (
 	"fmt"
+	"hash/fnv"
 	"math"
 	"strings"
 	"time"
@@ -152,9 +153,9 @@ func (m model) vizView() string {
 		lyrH = 5
 	}
 	// Big lyrics take the room they need and leave the spectrum at least 4 rows.
-	big := m.bigLines(w-4, h-3-2-4-4)
+	big := m.bigLyrics(w, h-3-2-4-4)
 	if big != nil {
-		lyrH = len(big) + 4
+		lyrH = len(big.lines) + 4
 	}
 	areaH := h - 3 - lyrH - 2
 	if areaH < 4 {
@@ -173,7 +174,7 @@ func (m model) vizView() string {
 		karaokeHelp(m) +
 		m.s.accent.Render("v") + m.s.muted.Render(" / ") + m.s.accent.Render("esc") + m.s.muted.Render(" back   ·   ") +
 		m.s.accent.Render("space") + m.s.muted.Render(" play/pause   ·   ") + m.s.accent.Render("n/p") + m.s.muted.Render(" next/prev   ·   ") + m.s.accent.Render("?") + m.s.muted.Render(" all keys")
-	return lipgloss.JoinVertical(lipgloss.Left,
+	frame := lipgloss.JoinVertical(lipgloss.Left,
 		"",
 		lipgloss.PlaceHorizontal(w, lipgloss.Center, title),
 		m.karaokeBar(w),
@@ -182,6 +183,11 @@ func (m model) vizView() string {
 		m.vizProgress(w),
 		lipgloss.PlaceHorizontal(w, lipgloss.Center, ansi.Truncate(help, w, "…")),
 	)
+	if big != nil && big.sixel != "" {
+		// Title block (3 lines), the spectrum, then the line before and a gap.
+		frame = overlaySixel(frame, big.x, 3+areaH+2, len(big.lines), big.sixel)
+	}
+	return frame
 }
 
 // lyricIndex is the line being sung, -1 before the first one or when the
@@ -200,10 +206,20 @@ func (m model) lyricIndex() int {
 	return cur
 }
 
-// bigLines renders the current lyric line in big letters, or returns nil
+// bigBlock is the current lyric line in big letters: text lines to print,
+// and, on Sixel terminals, a picture drawn over blank lines at column x.
+type bigBlock struct {
+	lines []string
+	sixel string
+	x     int
+}
+
+// bigLyrics renders the current lyric line in big letters, or returns nil
 // when big text is off, the lyrics are not synced, or it cannot be drawn.
+// Where the terminal speaks Sixel the line is a real font picture, so it
+// stays sharp at any size; elsewhere it falls back to block characters.
 // Results are cached: this runs on every animation frame.
-func (m model) bigLines(maxCols, maxRows int) []string {
+func (m model) bigLyrics(w, maxRows int) *bigBlock {
 	if m.lyrSize == 0 || m.st.Np == nil || len(m.lyrics) == 0 || m.lyrics[0].At < 0 || maxRows < 2 {
 		return nil
 	}
@@ -212,20 +228,44 @@ func (m model) bigLines(maxCols, maxRows int) []string {
 	if strings.TrimSpace(text) == "" {
 		text = "..."
 	}
-	key := fmt.Sprintf("%s|%d|%d|%d", text, lyricSizes[m.lyrSize], maxCols, maxRows)
-	if l, ok := m.bigCache[key]; ok {
-		return l
+	rows := lyricSizes[m.lyrSize]
+	key := fmt.Sprintf("%s|%d|%d|%d|%t|%s|%dx%d", text, rows, w, maxRows, m.sixelOK, m.artTint, m.cellW, m.cellH)
+	if b, ok := m.bigCache[key]; ok {
+		return b
 	}
-	l := bigLyric(text, lyricSizes[m.lyrSize], maxCols, maxRows)
-	if l == nil {
-		l = []string{} // cache the failure too; the caller falls back to plain text
+	var b *bigBlock
+	if m.sixelOK {
+		fg, _ := colorful.Hex(m.artTint)
+		bg, _ := colorful.Hex(m.th.Bg)
+		if img, cols, used := bigLyricImage(text, rows, w-4, maxRows, m.cellW, m.cellH, fg, bg); img != nil {
+			if data := encodeSixelImage(img); data != "" {
+				// The blank lines under the picture carry a marker of the
+				// text, so a new line rewrites them and erases the old one.
+				h := fnv.New32a()
+				h.Write([]byte(key))
+				mark := fmt.Sprintf("\x1b[%dC", h.Sum32()%89+1)
+				b = &bigBlock{sixel: data, x: (w - cols) / 2}
+				for j := 0; j < used; j++ {
+					b.lines = append(b.lines, strings.Repeat(" ", w)+mark)
+				}
+			}
+		}
 	}
-	m.bigCache[key] = l
-	return l
+	if b == nil {
+		if l := bigLyric(text, rows, w-4, maxRows); l != nil {
+			tint := lipgloss.NewStyle().Foreground(lipgloss.Color(m.artTint))
+			b = &bigBlock{}
+			for _, s := range l {
+				b.lines = append(b.lines, lipgloss.PlaceHorizontal(w, lipgloss.Center, tint.Render(s)))
+			}
+		}
+	}
+	m.bigCache[key] = b // nil too: the caller falls back to plain lyrics
+	return b
 }
 
-func (m model) vizLyricsOrBig(w, h int, big []string) string {
-	if len(big) == 0 {
+func (m model) vizLyricsOrBig(w, h int, big *bigBlock) string {
+	if big == nil {
 		return m.vizLyrics(w, h)
 	}
 	cur := m.lyricIndex()
@@ -235,14 +275,11 @@ func (m model) vizLyricsOrBig(w, h int, big []string) string {
 		}
 		return lipgloss.PlaceHorizontal(w, lipgloss.Center, m.s.dim.Render(truncate(m.lyrics[i].Text, w-8)))
 	}
-	tint := lipgloss.NewStyle().Foreground(lipgloss.Color(m.artTint))
 	out := []string{line(cur - 1), ""}
 	if cur < 0 {
 		out[0] = ""
 	}
-	for _, l := range big {
-		out = append(out, lipgloss.PlaceHorizontal(w, lipgloss.Center, tint.Render(l)))
-	}
+	out = append(out, big.lines...)
 	out = append(out, "", line(max(cur, 0)+1))
 	return strings.Join(out, "\n")
 }

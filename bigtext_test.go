@@ -2,7 +2,10 @@ package main
 
 import (
 	"image"
+	"image/color"
+	"image/png"
 	"os"
+	"strconv"
 	"strings"
 	"testing"
 	"unicode/utf8"
@@ -55,6 +58,46 @@ func TestBigLyric(t *testing.T) {
 	for _, l := range lines {
 		if utf8.RuneCountInString(l) > 40 {
 			t.Fatal("wrap: line wider than 40 cols")
+		}
+	}
+}
+
+func TestParseDA1(t *testing.T) {
+	cases := []struct {
+		in          string
+		sixel, done bool
+	}{
+		{"\x1b[?62;4;22c", true, true},
+		{"\x1b[?62;22c", false, true},
+		{"\x1b[?62;4", false, false},
+		{"junk\x1b[?65;1;4;6c", true, true},
+	}
+	for _, c := range cases {
+		s, d := parseDA1([]byte(c.in))
+		if s != c.sixel || d != c.done {
+			t.Errorf("parseDA1(%q) = %v,%v want %v,%v", c.in, s, d, c.sixel, c.done)
+		}
+	}
+}
+
+func TestBigLyricImage(t *testing.T) {
+	if loadBigRenderer() == nil {
+		t.Skip("no fonts")
+	}
+	fg, bg := color.RGBA{250, 180, 200, 255}, color.RGBA{30, 30, 46, 255}
+	for _, text := range []string{"Hello world, sing along", "عطر کوچه باغ نمناک، با تو بوی خاک و بارون"} {
+		img, cols, rows := bigLyricImage(text, 6, 150, 30, 10, 21, fg, bg)
+		if img == nil {
+			t.Fatalf("%q: no image", text)
+		}
+		b := img.Bounds()
+		if cols > 150 || b.Dx() != cols*10 || b.Dy()%6 != 0 || b.Dy() > rows*21 || rows%6 != 0 {
+			t.Fatalf("%q: %dx%d px for %d cols x %d rows", text, b.Dx(), b.Dy(), cols, rows)
+		}
+		if os.Getenv("SAVE") != "" {
+			f, _ := os.Create(os.Getenv("SAVE") + "/" + strconv.Itoa(len(text)) + ".png")
+			png.Encode(f, img)
+			f.Close()
 		}
 	}
 }

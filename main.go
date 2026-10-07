@@ -37,6 +37,9 @@ func main() {
 				os.Exit(0)
 			}()
 		}
+		if os.Getenv("AMTUI_SIXEL") == "" && probeSixel() {
+			os.Setenv("AMTUI_SIXEL", "1")
+		}
 		m := newModel()
 		m.keep = keep
 		p := tea.NewProgram(m, tea.WithAltScreen())
