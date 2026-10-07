@@ -102,6 +102,22 @@ func parseLRC(lrc string) []LyricLine {
 	return out
 }
 
+// plainLyrics splits unsynced text into lines; blank lines mark new verses.
+func plainLyrics(text string) []LyricLine {
+	var out []LyricLine
+	gap := false
+	for _, raw := range strings.Split(strings.ReplaceAll(text, "\r", ""), "\n") {
+		line := strings.TrimSpace(raw)
+		if line == "" {
+			gap = len(out) > 0
+			continue
+		}
+		out = append(out, LyricLine{Text: line, Stanza: gap})
+		gap = false
+	}
+	return out
+}
+
 // estimateTiming spreads unsynced lines over the song: longer lines and verse
 // breaks take more time, and the intro and outro are left instrumental.
 func estimateTiming(lines []LyricLine, dur, silence float64) []LyricLine {
@@ -258,12 +274,20 @@ func lrclibFind(it Item, ref []LyricLine) (*lrclibTrack, bool) {
 }
 
 // fetchLyrics resolves the best available lyrics for the playing song.
-func fetchLyrics(b *Backend, it Item) ([]LyricLine, string) {
-	var ttml string
-	if it.Cid != "" {
-		b.Call(&ttml, "lyrics", it.Cid)
+func fetchLyrics(b Player, it Item) ([]LyricLine, string) {
+	var apple []LyricLine
+	var synced bool
+	var silence float64
+	if ls, ok := b.(lyricsSource); ok {
+		// The Music app has the words as plain text (no timing).
+		apple = plainLyrics(ls.TrackLyrics(it))
+	} else {
+		var ttml string
+		if it.Cid != "" {
+			b.Call(&ttml, "lyrics", it.Cid)
+		}
+		apple, synced, silence = parseTTML(ttml)
 	}
-	apple, synced, silence := parseTTML(ttml)
 	if synced {
 		return apple, srcApple
 	}

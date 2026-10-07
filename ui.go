@@ -83,7 +83,7 @@ type view struct {
 
 type (
 	engineMsg struct {
-		b    *Backend
+		b    Player
 		auth bool
 		err  error
 	}
@@ -113,7 +113,7 @@ type (
 // ---------- model ----------
 
 type model struct {
-	b *Backend
+	b Player
 
 	keep       bool // --keep: q quits but the music keeps playing
 	stopOnExit bool
@@ -317,7 +317,7 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			return m, nil
 		}
 		if !msg.auth {
-			m.fatal = "Not signed in to Apple Music. Run:  amtui login"
+			m.fatal = notSignedIn
 			return m, nil
 		}
 		m.b, m.ready, m.loading = msg.b, true, true
@@ -503,8 +503,16 @@ func (m model) handleKey(k tea.KeyMsg) (tea.Model, tea.Cmd) {
 		m.showLyr = !m.showLyr
 		return m, nil
 	case "v", "f":
+		if audioUnavailable != "" {
+			m.flash = "visualizer: " + audioUnavailable
+			return m, flashAfter()
+		}
 		return m.toggleViz()
 	case "K":
+		if audioUnavailable != "" {
+			m.flash = "karaoke: " + audioUnavailable
+			return m, flashAfter()
+		}
 		return m.toggleKaraoke()
 	case ",", "<":
 		if m.kar.On() {
@@ -666,7 +674,7 @@ func (m model) View() string {
 	if m.fatal != "" {
 		box := lipgloss.NewStyle().Border(lipgloss.RoundedBorder()).BorderForeground(lipgloss.Color(m.th.Red)).
 			Padding(1, 3).Render(m.s.bold.Render("\U000F0388  Apple Music") + "\n\n" +
-			lipgloss.NewStyle().Foreground(lipgloss.Color(m.th.Red)).Render(m.fatal) + "\n\n" + m.s.dim.Render("q to quit"))
+			lipgloss.NewStyle().Foreground(lipgloss.Color(m.th.Red)).Width(max(20, min(70, m.w-16))).Render(m.fatal) + "\n\n" + m.s.dim.Render("q to quit"))
 		return lipgloss.Place(m.w, m.h, lipgloss.Center, lipgloss.Center, box)
 	}
 	if !m.ready {

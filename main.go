@@ -13,7 +13,7 @@ const usage = `amtui: Apple Music in the terminal
 
   amtui            open the player (q or closing the window stops the music)
   amtui --keep     same, but q leaves the music playing (Q still stops it)
-  amtui login      open a window to sign in to Apple Music (once)
+  amtui login      sign in to Apple Music (Linux: opens a window; macOS: use the Music app)
   amtui toggle     play/pause        amtui next | prev
   amtui status     one-line "now playing" (for Waybar)
   amtui stop       stop playback and shut the engine down
@@ -70,13 +70,11 @@ func main() {
 			fail(err)
 		}
 	case "status":
-		if !browserUp() {
+		b := statusPlayer()
+		if b == nil {
 			return
 		}
-		b, err := connect()
-		if err != nil {
-			return
-		}
+		defer b.Close()
 		var st State
 		if b.Call(&st, "state") == nil && st.Np != nil {
 			icon := "\U000F03E4"
@@ -91,31 +89,6 @@ func main() {
 		fmt.Print(usage)
 		os.Exit(2)
 	}
-}
-
-func login() {
-	if browserUp() {
-		closeBrowser()
-	}
-	fmt.Println("Opening Apple Music. Sign in, then close the window.")
-	cmd, err := startBrowser(false)
-	if err != nil {
-		fail(err)
-	}
-	cmd.Wait()
-	fmt.Println("Done. Run: amtui")
-}
-
-// stopEngine stops playback and shuts the hidden browser down.
-func stopEngine() {
-	if !browserUp() {
-		return
-	}
-	if b, err := connect(); err == nil {
-		b.Call(nil, "stop")
-		b.Close()
-	}
-	closeBrowser()
 }
 
 func fail(err error) {

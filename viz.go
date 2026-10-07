@@ -9,7 +9,6 @@ import (
 	"os/exec"
 	"strings"
 	"sync"
-	"syscall"
 )
 
 // Analyzer listens to what the speakers are playing (the default sink's
@@ -65,7 +64,7 @@ func (a *Analyzer) Start() {
 		return
 	}
 	// Never outlive the TUI, even if it is killed.
-	cmd.SysProcAttr = &syscall.SysProcAttr{Pdeathsig: syscall.SIGKILL}
+	deathSig(cmd)
 	out, err := cmd.StdoutPipe()
 	if err != nil {
 		return

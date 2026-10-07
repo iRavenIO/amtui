@@ -22,13 +22,14 @@ import (
 
 const debugPort = 9333
 
+// dataDir holds the Chromium profile and amtui's small settings files.
 func dataDir() string {
 	return filepath.Join(os.Getenv("HOME"), ".local/share/applemusic-tui")
 }
 
 func profileDir() string { return filepath.Join(dataDir(), "chromium") }
 
-type Backend struct {
+type cdpBackend struct {
 	ws      *websocket.Conn
 	writeMu sync.Mutex
 	mu      sync.Mutex
@@ -62,8 +63,13 @@ func browserUp() bool {
 // startBrowser launches the engine detached from the TUI, so music keeps
 // playing after the TUI quits.
 func startBrowser(headless bool) (*exec.Cmd, error) {
+	chromium, err := exec.LookPath("chromium")
+	if err != nil {
+		return nil, errors.New("chromium was not found in PATH. Install Chromium (the build that can load Widevine) and make sure `chromium` runs")
+	}
 	if _, err := os.Stat(filepath.Join(profileDir(), "WidevineCdm")); err != nil {
-		return nil, errors.New("Widevine is not installed in " + profileDir())
+		return nil, errors.New("Widevine is missing: expected " + filepath.Join(profileDir(), "WidevineCdm") +
+			". Apple Music will not play without it; see the README for how to put the Widevine CDM in that profile")
 	}
 	args := []string{
 		"--user-data-dir=" + profileDir(),
@@ -83,7 +89,7 @@ func startBrowser(headless bool) (*exec.Cmd, error) {
 		args = append(args, "--app=https://music.apple.com/")
 	}
 	logf, _ := os.OpenFile(filepath.Join(dataDir(), "engine.log"), os.O_CREATE|os.O_WRONLY|os.O_TRUNC, 0o644)
-	cmd := exec.Command("chromium", args...)
+	cmd := exec.Command(chromium, args...)
 	cmd.Stdout, cmd.Stderr = logf, logf
 	cmd.SysProcAttr = &syscall.SysProcAttr{Setsid: true}
 	if err := cmd.Start(); err != nil {
@@ -114,7 +120,7 @@ func closeBrowser() {
 	}
 }
 
-func connect() (*Backend, error) {
+func connect() (*cdpBackend, error) {
 	resp, err := httpc.Get(fmt.Sprintf("http://127.0.0.1:%d/json", debugPort))
 	if err != nil {
 		return nil, err
@@ -139,12 +145,12 @@ func connect() (*Backend, error) {
 	if err != nil {
 		return nil, err
 	}
-	b := &Backend{ws: ws, pending: map[int64]chan cdpReply{}, dead: make(chan struct{})}
+	b := &cdpBackend{ws: ws, pending: map[int64]chan cdpReply{}, dead: make(chan struct{})}
 	go b.readLoop()
 	return b, nil
 }
 
-func (b *Backend) readLoop() {
+func (b *cdpBackend) readLoop() {
 	defer close(b.dead)
 	for {
 		_, data, err := b.ws.ReadMessage()
@@ -182,7 +188,7 @@ func (b *Backend) readLoop() {
 	}
 }
 
-func (b *Backend) eval(expr string, timeout time.Duration) (json.RawMessage, error) {
+func (b *cdpBackend) eval(expr string, timeout time.Duration) (json.RawMessage, error) {
 	b.mu.Lock()
 	b.nextID++
 	id := b.nextID
@@ -237,7 +243,7 @@ func (b *Backend) eval(expr string, timeout time.Duration) (json.RawMessage, err
 
 // Call runs window.__amt.<fn>(args...) in the page, installing the bridge
 // first if the page has (re)loaded since the last call.
-func (b *Backend) Call(out any, fn string, args ...any) error {
+func (b *cdpBackend) Call(out any, fn string, args ...any) error {
 	if args == nil {
 		args = []any{}
 	}
@@ -252,10 +258,10 @@ func (b *Backend) Call(out any, fn string, args ...any) error {
 	return nil
 }
 
-func (b *Backend) Close() { b.ws.Close() }
+func (b *cdpBackend) Close() { b.ws.Close() }
 
 // ensureEngine starts the engine if needed and waits for MusicKit to load.
-func ensureEngine() (*Backend, bool, error) {
+func ensureEngine() (Player, bool, error) {
 	os.MkdirAll(dataDir(), 0o755)
 	if !browserUp() {
 		if _, err := startBrowser(true); err != nil {
@@ -284,4 +290,43 @@ func ensureEngine() (*Backend, bool, error) {
 		lastErr = errors.New("MusicKit did not load")
 	}
 	return nil, false, fmt.Errorf("engine not ready: %w", lastErr)
+}
+
+// statusPlayer connects to a running engine for `amtui status`, or returns nil
+// when there is none. It never starts the engine.
+func statusPlayer() Player {
+	if !browserUp() {
+		return nil
+	}
+	b, err := connect()
+	if err != nil {
+		return nil
+	}
+	return b
+}
+
+// stopEngine stops playback and shuts the hidden browser down.
+func stopEngine() {
+	if !browserUp() {
+		return
+	}
+	if b, err := connect(); err == nil {
+		b.Call(nil, "stop")
+		b.Close()
+	}
+	closeBrowser()
+}
+
+// login opens a visible window on music.apple.com to sign in once.
+func login() {
+	if browserUp() {
+		closeBrowser()
+	}
+	fmt.Println("Opening Apple Music. Sign in, then close the window.")
+	cmd, err := startBrowser(false)
+	if err != nil {
+		fail(err)
+	}
+	cmd.Wait()
+	fmt.Println("Done. Run: amtui")
 }

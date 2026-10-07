@@ -14,7 +14,6 @@ import (
 	"strconv"
 	"strings"
 	"sync"
-	"syscall"
 	"time"
 )
 
@@ -71,7 +70,7 @@ func (k *Karaoke) Start() error {
 	}
 	loop := exec.Command("pw-loopback", args...)
 	// Never outlive the TUI, even if it is killed.
-	loop.SysProcAttr = &syscall.SysProcAttr{Pdeathsig: syscall.SIGKILL}
+	deathSig(loop)
 	if err := loop.Start(); err != nil {
 		return err
 	}
@@ -80,7 +79,7 @@ func (k *Karaoke) Start() error {
 	go k.applyGain(k.gain)
 
 	if meter := micCaptureCmd(src); meter != nil {
-		meter.SysProcAttr = &syscall.SysProcAttr{Pdeathsig: syscall.SIGKILL}
+		deathSig(meter)
 		if out, err := meter.StdoutPipe(); err == nil && meter.Start() == nil {
 			k.meter = meter
 			go k.runMeter(bufio.NewReaderSize(out, 4096), k.stop)

@@ -56,6 +56,11 @@ var keyGroups = []keyGroup{
 	}},
 }
 
+// needsAudio reports the keys that depend on capturing audio (PipeWire).
+func needsAudio(g keyGroup, k [2]string) bool {
+	return g.title == "Karaoke" || strings.Contains(k[1], "visualizer")
+}
+
 func (m model) helpView() string {
 	kw := 0
 	for _, g := range keyGroups {
@@ -68,6 +73,10 @@ func (m model) helpView() string {
 		for _, k := range g.keys {
 			if k[0] == "q" && m.keep {
 				k[1] = "quit (music keeps playing)"
+			}
+			if audioUnavailable != "" && needsAudio(g, k) {
+				lines = append(lines, "  "+m.s.muted.Render(padRight(k[0], kw))+"  "+m.s.muted.Render(k[1]+" (not on macOS)"))
+				continue
 			}
 			lines = append(lines, "  "+m.s.accent.Render(padRight(k[0], kw))+"  "+m.s.fg.Render(k[1]))
 		}
@@ -87,6 +96,9 @@ func (m model) helpView() string {
 		body = strings.Join(blocks, "\n\n")
 	}
 	foot := m.s.dim.Render("any key closes this")
+	if audioUnavailable != "" {
+		foot = m.s.dim.Render("Visualizer and karaoke need to capture audio, which macOS only allows with a virtual device.") + "\n" + foot
+	}
 	box := lipgloss.NewStyle().Border(lipgloss.RoundedBorder()).BorderForeground(lipgloss.Color(m.th.Accent)).
 		Padding(1, 3).Render(m.gradient("Keyboard shortcuts", m.th.Accent, m.artTint) + "\n\n" + body + "\n\n" + foot)
 	return lipgloss.Place(m.w, m.h, lipgloss.Center, lipgloss.Center, box)

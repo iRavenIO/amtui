@@ -81,6 +81,20 @@ func parseDA1(b []byte) (sixel, done bool) {
 	return false, true
 }
 
+// sixelByName recognises terminals known to draw Sixel from their name alone.
+// Ghostty is not on the list: it does not draw Sixel. Anything else that does
+// is found by the DA1 probe, or can be forced with AMTUI_SIXEL=1.
+func sixelByName(termName, termProgram string) bool {
+	if strings.HasPrefix(termName, "foot") {
+		return true
+	}
+	switch termProgram {
+	case "iTerm.app", "WezTerm":
+		return true
+	}
+	return false
+}
+
 // cellPixels returns the terminal cell size in pixels when Sixel can be used.
 func cellPixels() (w, h int, ok bool) {
 	switch os.Getenv("AMTUI_SIXEL") {
@@ -88,7 +102,7 @@ func cellPixels() (w, h int, ok bool) {
 		return 0, 0, false
 	case "1":
 	default:
-		if !strings.HasPrefix(os.Getenv("TERM"), "foot") {
+		if !sixelByName(os.Getenv("TERM"), os.Getenv("TERM_PROGRAM")) {
 			return 0, 0, false
 		}
 	}
