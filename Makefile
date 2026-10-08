@@ -1,5 +1,6 @@
 # One self-contained binary per platform, no cgo.
-GOFLAGS_REL = -trimpath -ldflags "-s -w"
+VERSION    ?= $(shell git describe --tags --always --dirty 2>/dev/null || echo dev)
+GOFLAGS_REL = -trimpath -ldflags "-s -w -X main.version=$(VERSION)"
 TARGETS     = darwin-arm64 darwin-amd64 linux-arm64 linux-amd64
 
 .PHONY: build test vet dist clean

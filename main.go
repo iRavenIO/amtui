@@ -17,7 +17,11 @@ const usage = `amtui: Apple Music in the terminal
   amtui toggle     play/pause        amtui next | prev
   amtui status     one-line "now playing" (for Waybar)
   amtui stop       stop playback and shut the engine down
+  amtui --version  print the version
 `
+
+// version is set at build time: -ldflags "-X main.version=v0.1.0".
+var version = "dev"
 
 func main() {
 	cmd := ""
@@ -85,6 +89,8 @@ func main() {
 		}
 	case "-h", "--help", "help":
 		fmt.Print(usage)
+	case "-v", "--version", "version":
+		fmt.Println("amtui", version)
 	default:
 		fmt.Print(usage)
 		os.Exit(2)

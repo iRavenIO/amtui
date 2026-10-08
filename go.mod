@@ -1,4 +1,4 @@
-module amtui
+module gitlab.com/koushamad/amtui
 
 go 1.27.1
 
