@@ -7,10 +7,16 @@ stages: [test, build, publish]
 
 variables:
   GOTOOLCHAIN: auto
+  # Keep downloaded modules between jobs; cnc alone pulls in all of rclone.
+  GOPATH: $CI_PROJECT_DIR/.go
   GORELEASER_IMAGE: goreleaser/goreleaser:v2.18.2
 
 default:
   interruptible: true
+  cache:
+    key:
+      files: [go.sum]
+    paths: [.go/pkg/mod/]
 
 test:
   stage: test
