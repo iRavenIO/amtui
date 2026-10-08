@@ -22,6 +22,26 @@ Omarchy (Hyprland + foot).
 - Follows the current Omarchy theme (a built-in palette elsewhere)
 - `amtui status` for Waybar
 
+## Install
+
+| System | Command |
+|---|---|
+| macOS, or Linux with Homebrew | `brew tap koushamad/tap https://gitlab.com/koushamad/homebrew-tap` then `brew install amtui` |
+| Arch, Omarchy, Manjaro | `yay -S amtui-bin` |
+| Debian, Ubuntu, Mint | add the apt repository, then `sudo apt install amtui` |
+| Fedora, RHEL, openSUSE | add the rpm repository, then `sudo dnf install amtui` (or `zypper`) |
+| Alpine | add the apk repository, then `apk add amtui` |
+| Any Mac or Linux | `curl -fsSL https://koushamad.gitlab.io/packages/install.sh \| sh -s amtui` |
+| Go 1.27+ | `go install gitlab.com/koushamad/amtui@latest` |
+
+Adding the apt, rpm or apk repository is one copy and paste each, on
+https://koushamad.gitlab.io/packages. Every release is also on the
+[releases page](https://gitlab.com/koushamad/amtui/-/releases) as plain
+archives for macOS and Linux (amd64 and arm64) with checksums.
+
+It is one file with nothing else inside to install; on Linux it still needs
+Chromium with Widevine, see [Linux](#linux) below.
+
 ## Requirements
 
 Both platforms need an Apple Music subscription.
@@ -55,9 +75,9 @@ Both platforms need an Apple Music subscription.
 - PipeWire (`pw-record`, `pw-loopback`, `wpctl`) for the visualizer and karaoke.
 - Sixel cover art on foot.
 
-## Build and install
+## Build from source
 
-Go 1.27+. From source:
+Go 1.27+:
 
 ```sh
 make build
