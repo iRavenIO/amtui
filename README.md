@@ -104,3 +104,7 @@ make vet                                        # go vet for all four targets
 KARAOKE_LIVE=1 go test -run KaraokeLive ./...   # needs PipeWire
 ENGINE_LIVE=1 go test -run LyricsLive ./...     # needs the running engine
 ```
+
+## License
+
+MIT, see [LICENSE](LICENSE).
