@@ -31,10 +31,15 @@ nfpms:
     license: MIT
     formats: [deb, rpm, apk, archlinux]
     file_name_template: "{{ .ConventionalFileName }}"
-    # Chromium with Widevine plays the music and PipeWire feeds the visualizer.
-    # Suggested, not recommended: Ubuntu would otherwise pull in its Chromium
-    # snap, which cannot load the Widevine module amtui sets up.
-    suggests: [chromium, pipewire]
+    # amtui downloads Chrome for Testing itself; these are the system
+    # libraries that Chrome needs (from its deb.deps / rpm.deps), per distro.
+    # PipeWire only feeds the visualizer and karaoke.
+    suggests: [pipewire]
+    overrides:
+      deb:
+        recommends: [ca-certificates, fonts-liberation, libasound2, libatk-bridge2.0-0, libatk1.0-0, libcups2, libgbm1, libgtk-3-0, libnspr4, libnss3, libpango-1.0-0, libxcomposite1, libxdamage1, libxkbcommon0, libxrandr2]
+      rpm:
+        recommends: [ca-certificates, liberation-fonts, alsa-lib, at-spi2-atk, cups-libs, mesa-libgbm, gtk3, nspr, nss, pango, libXcomposite, libXdamage, libxkbcommon, libXrandr]
     contents:
       - src: LICENSE
         dst: /usr/share/licenses/amtui/LICENSE
@@ -79,7 +84,9 @@ aurs:
     private_key: '{{ index .Env "AUR_SSH_KEY" }}'
     git_url: ssh://aur@aur.archlinux.org/amtui-bin.git
     optdepends:
-      - "chromium: plays the music (needs Widevine)"
+      - "nss: needed by the Chrome that plays the music"
+      - "gtk3: needed by the Chrome that plays the music"
+      - "alsa-lib: needed by the Chrome that plays the music"
       - "pipewire: visualizer and karaoke"
     commit_author:
       name: kousha

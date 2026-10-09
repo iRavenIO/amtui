@@ -18,7 +18,7 @@ import (
 )
 
 // Karaoke sends the microphone straight to the speakers while the music
-// plays. The music is DRM audio inside Chromium, so we never touch it: a
+// plays. The music is DRM audio inside Chrome, so we never touch it: a
 // PipeWire loopback mixes the voice into the default sink next to it, which
 // keeps the latency low enough to sing over. A second, lightweight capture of
 // the mic drives the level meter.

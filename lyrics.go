@@ -275,19 +275,11 @@ func lrclibFind(it Item, ref []LyricLine) (*lrclibTrack, bool) {
 
 // fetchLyrics resolves the best available lyrics for the playing song.
 func fetchLyrics(b Player, it Item) ([]LyricLine, string) {
-	var apple []LyricLine
-	var synced bool
-	var silence float64
-	if ls, ok := b.(lyricsSource); ok {
-		// The Music app has the words as plain text (no timing).
-		apple = plainLyrics(ls.TrackLyrics(it))
-	} else {
-		var ttml string
-		if it.Cid != "" {
-			b.Call(&ttml, "lyrics", it.Cid)
-		}
-		apple, synced, silence = parseTTML(ttml)
+	var ttml string
+	if it.Cid != "" {
+		b.Call(&ttml, "lyrics", it.Cid)
 	}
+	apple, synced, silence := parseTTML(ttml)
 	if synced {
 		return apple, srcApple
 	}

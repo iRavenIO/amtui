@@ -15,17 +15,11 @@ import (
 //	playContainer type id start, playSongs ids start, jump i
 //	toggle, next, prev, seek seconds, vol delta, shuffle, repeat, stop
 //
-// On Linux it is a Chromium running music.apple.com (backend_linux.go); on
-// macOS it is the Music app, driven through osascript (musicapp.go).
+// On macOS and Linux it is Chrome for Testing running music.apple.com
+// (backend.go, engine.go).
 type Player interface {
 	Call(out any, fn string, args ...any) error
 	Close()
-}
-
-// lyricsSource is implemented by players that have the song words locally
-// (the Music app). The web player fetches Apple's lyrics through "lyrics".
-type lyricsSource interface {
-	TrackLyrics(it Item) string
 }
 
 // notice is an error that is really a message for the user, shown as is.

@@ -30,6 +30,20 @@ test:
     - if: $CI_COMMIT_BRANCH
     - if: $CI_COMMIT_TAG =~ /^v/
 
+# Proves the playback engine on Linux x86-64: Chrome for Testing and Widevine
+# from Google, then a real Widevine licence challenge on music.apple.com.
+# Only when the engine code changes, since it downloads about 200 MB.
+engine:
+  stage: test
+  image: golang:1.27
+  script:
+    - apt-get update -qq
+    - apt-get install -y -qq --no-install-recommends ca-certificates fonts-liberation libasound2 libatk-bridge2.0-0 libatk1.0-0 libcups2 libgbm1 libgtk-3-0 libnspr4 libnss3 libpango-1.0-0 libxcomposite1 libxdamage1 libxkbcommon0 libxrandr2 >/dev/null
+    - go run . doctor
+  rules:
+    - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
+      changes: [engine.go, doctor.go, backend.go, bridge.go]
+
 snapshot:
   stage: build
   image:

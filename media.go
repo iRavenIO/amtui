@@ -65,8 +65,7 @@ func loadTheme() Theme {
 
 var artClient = &http.Client{Timeout: 10 * time.Second}
 
-// fetchImage loads a cover from an http(s) URL or, for the Music app on
-// macOS, from a local file path.
+// fetchImage loads a cover from an http(s) URL or a local file path.
 func fetchImage(url string) (image.Image, error) {
 	if strings.HasPrefix(url, "/") {
 		f, err := os.Open(url)

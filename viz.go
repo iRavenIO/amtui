@@ -13,7 +13,7 @@ import (
 
 // Analyzer listens to what the speakers are playing (the default sink's
 // monitor, like cava does) and turns it into spectrum bands. The music itself
-// is DRM-protected inside Chromium, so the monitor is the only honest source.
+// is DRM-protected inside Chrome, so the monitor is the only honest source.
 
 const (
 	sampleRate = 44100

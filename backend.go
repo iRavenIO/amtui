@@ -16,16 +16,12 @@ import (
 	"github.com/gorilla/websocket"
 )
 
-// The playback engine is a Chromium running music.apple.com with the Widevine
-// CDM; Apple's MusicKit JS inside that page does the DRM playback. We drive it
+// The playback engine, on macOS and Linux alike, is Chrome for Testing
+// running music.apple.com with the Widevine CDM (engine.go sets both up);
+// Apple's MusicKit JS inside that page does the DRM playback. We drive it
 // over the Chrome DevTools Protocol, bound to 127.0.0.1 only.
 
 const debugPort = 9333
-
-// dataDir holds the Chromium profile and amtui's small settings files.
-func dataDir() string {
-	return filepath.Join(os.Getenv("HOME"), ".local/share/applemusic-tui")
-}
 
 func profileDir() string { return filepath.Join(dataDir(), "chromium") }
 
@@ -63,17 +59,14 @@ func browserUp() bool {
 // startBrowser launches the engine detached from the TUI, so music keeps
 // playing after the TUI quits.
 func startBrowser(headless bool) (*exec.Cmd, error) {
-	chromium, err := exec.LookPath("chromium")
+	st, err := setupEngine(false, printProgress)
 	if err != nil {
-		return nil, errors.New("chromium was not found in PATH. Install Chromium (the build that can load Widevine) and make sure `chromium` runs")
+		return nil, err
 	}
-	if _, err := os.Stat(filepath.Join(profileDir(), "WidevineCdm")); err != nil {
-		return nil, errors.New("Widevine is missing: expected " + filepath.Join(profileDir(), "WidevineCdm") +
-			". Apple Music will not play without it; see the README for how to put the Widevine CDM in that profile")
-	}
+	// Component updates stay on: on macOS that is how Chrome registers the
+	// Widevine CDM that setupEngine put into the profile.
 	args := []string{
 		"--user-data-dir=" + profileDir(),
-		"--disable-component-update",
 		"--autoplay-policy=no-user-gesture-required",
 		fmt.Sprintf("--remote-debugging-port=%d", debugPort),
 		"--remote-debugging-address=127.0.0.1",
@@ -89,7 +82,7 @@ func startBrowser(headless bool) (*exec.Cmd, error) {
 		args = append(args, "--app=https://music.apple.com/")
 	}
 	logf, _ := os.OpenFile(filepath.Join(dataDir(), "engine.log"), os.O_CREATE|os.O_WRONLY|os.O_TRUNC, 0o644)
-	cmd := exec.Command(chromium, args...)
+	cmd := exec.Command(st.Chrome, args...)
 	cmd.Stdout, cmd.Stderr = logf, logf
 	cmd.SysProcAttr = &syscall.SysProcAttr{Setsid: true}
 	if err := cmd.Start(); err != nil {
@@ -317,16 +310,37 @@ func stopEngine() {
 	closeBrowser()
 }
 
-// login opens a visible window on music.apple.com to sign in once.
+// login opens a visible window on music.apple.com to sign in once, and
+// closes it by itself as soon as Apple Music says the user is signed in.
 func login() {
 	if browserUp() {
 		closeBrowser()
 	}
-	fmt.Println("Opening Apple Music. Sign in, then close the window.")
 	cmd, err := startBrowser(false)
 	if err != nil {
 		fail(err)
 	}
-	cmd.Wait()
-	fmt.Println("Done. Run: amtui")
+	fmt.Println("Apple Music is open in a window. Sign in there; it closes by itself once you are in.")
+	done := make(chan struct{})
+	go func() { cmd.Wait(); close(done) }()
+	for {
+		select {
+		case <-done:
+			fmt.Println("The window was closed. Run amtui (or amtui login again if you did not sign in).")
+			return
+		case <-time.After(2 * time.Second):
+		}
+		b, err := connect()
+		if err != nil {
+			continue
+		}
+		var auth bool
+		err = b.Call(&auth, "authorized")
+		b.Close()
+		if err == nil && auth {
+			closeBrowser()
+			fmt.Println("Signed in. Run: amtui")
+			return
+		}
+	}
 }

@@ -13,7 +13,9 @@ const usage = `amtui: Apple Music in the terminal
 
   amtui            open the player (q or closing the window stops the music)
   amtui --keep     same, but q leaves the music playing (Q still stops it)
-  amtui login      sign in to Apple Music (Linux: opens a window; macOS: use the Music app)
+  amtui login      sign in to Apple Music once (opens a window that closes itself)
+  amtui setup      get the playback engine now (done by itself on the first run);
+                   amtui setup --update fetches newer versions
   amtui toggle     play/pause        amtui next | prev
   amtui status     one-line "now playing" (for Waybar)
   amtui stop       stop playback and shut the engine down
@@ -40,6 +42,11 @@ func main() {
 				stopEngine()
 				os.Exit(0)
 			}()
+		}
+		// The first run downloads the engine; do it here, where the
+		// progress shows, rather than behind the player's splash screen.
+		if _, err := setupEngine(false, printProgress); err != nil {
+			fail(err)
 		}
 		if os.Getenv("AMTUI_SIXEL") == "" && probeSixel() {
 			os.Setenv("AMTUI_SIXEL", "1")
@@ -89,6 +96,16 @@ func main() {
 		}
 	case "-h", "--help", "help":
 		fmt.Print(usage)
+	case "setup":
+		st, err := setupEngine(len(os.Args) > 2 && os.Args[2] == "--update", printProgress)
+		if err != nil {
+			fail(err)
+		}
+		fmt.Printf("playback engine ready: Chrome for Testing %s, Widevine %s\n", st.ChromeVersion, st.Widevine)
+	case "doctor": // hidden: test the playback engine in a scratch folder
+		if err := doctor(); err != nil {
+			fail(err)
+		}
 	case "-v", "--version", "version":
 		fmt.Println("amtui", version)
 	default:

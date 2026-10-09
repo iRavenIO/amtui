@@ -1,14 +1,12 @@
 # amtui
 
-Apple Music in the terminal. One self-contained binary per platform, no cgo:
-macOS (arm64, amd64) and Linux (arm64, amd64). On Linux it is built for
-Omarchy (Hyprland + foot).
+Apple Music in the terminal, the same on macOS (Apple silicon and Intel) and
+Linux (arm64 and amd64). One self-contained binary per platform, no cgo; on
+Linux it is built for Omarchy (Hyprland + foot).
 
-- **macOS:** the Music app plays the music and amtui controls it through
-  `osascript`. No browser is involved.
-- **Linux:** the music plays in a headless Chromium running music.apple.com,
-  so Apple's own web player handles the DRM. amtui drives it over the Chrome
-  DevTools Protocol (bound to 127.0.0.1) and draws the player with Bubble Tea.
+The music plays in Apple's own web player (music.apple.com), which handles the
+DRM, inside a hidden Chrome for Testing. amtui drives it over the Chrome
+DevTools Protocol (bound to 127.0.0.1) and draws the player with Bubble Tea.
 
 ## Features
 
@@ -39,41 +37,34 @@ https://koushamad.gitlab.io/packages. Every release is also on the
 [releases page](https://gitlab.com/koushamad/amtui/-/releases) as plain
 archives for macOS and Linux (amd64 and arm64) with checksums.
 
-It is one file with nothing else inside to install; on Linux it still needs
-Chromium with Widevine, see [Linux](#linux) below.
+## First run
+
+```sh
+amtui login   # once: a window opens, sign in to Apple Music, it closes by itself
+amtui         # play
+```
+
+The first start downloads the playback engine from Google, about 200 MB, into
+amtui's own folder: Chrome for Testing and the Widevine module that decrypts
+Apple Music. They cannot be bundled into amtui, but they need no installer and
+no `sudo`. `amtui setup --update` fetches newer versions later.
+
+Files live in `~/Library/Application Support/amtui` on macOS and
+`~/.local/share/applemusic-tui` on Linux.
 
 ## Requirements
 
-Both platforms need an Apple Music subscription.
-
-### macOS
-
-- The binary, and the Music app signed in to Apple Music. Nothing else.
-- The first run makes macOS ask whether your terminal may control Music
-  (Automation). Allow it. If you said no, switch it on under System Settings >
-  Privacy & Security > Automation (the entry is for your terminal app, with
-  "Music" below it).
-- Library, playlists, albums, songs, up next, search, lyrics and cover art all
-  work. Search also covers Apple's catalog through the public iTunes Search API,
-  but a catalog result can only be opened in Music (it is not queued by amtui).
-- Cover art is drawn with Sixel in iTerm2 and WezTerm; other terminals get half
-  blocks. Set `AMTUI_SIXEL=1` to force Sixel, `AMTUI_SIXEL=0` to turn it off.
-- The visualizer and karaoke are Linux only: macOS cannot capture what the
-  speakers play without a virtual audio device. amtui says so instead of
-  pretending.
-- Lyrics come from the song's lyrics in Music when it has them, with synced
-  lyrics from LRCLIB when available.
-- Playing a list of songs goes through a playlist named "amtui queue" that
-  amtui recreates each time (at most 100 songs).
-
-### Linux
-
-- Chromium with Widevine, as `chromium` in `PATH`, and the Widevine CDM in the
-  profile at `~/.local/share/applemusic-tui/chromium/WidevineCdm`. amtui checks
-  both and tells you which one is missing. Chromium and Widevine cannot be
-  bundled, so install them yourself.
-- PipeWire (`pw-record`, `pw-loopback`, `wpctl`) for the visualizer and karaoke.
-- Sixel cover art on foot.
+- An Apple Music subscription.
+- Linux: the usual desktop libraries Chrome needs (NSS, GTK 3, ALSA and so
+  on). The deb and rpm packages pull them in; a desktop install has them
+  already. Chrome is built against glibc, so musl systems such as Alpine can
+  install amtui but cannot play.
+- Linux: PipeWire (`pw-record`, `pw-loopback`, `wpctl`) for the visualizer and
+  karaoke. macOS cannot capture what the speakers play without a virtual audio
+  device, so there the visualizer and karaoke are off and amtui says so.
+- Cover art uses Sixel where the terminal has it (foot, iTerm2, WezTerm) and
+  half blocks elsewhere. `AMTUI_SIXEL=1` forces Sixel, `AMTUI_SIXEL=0` turns
+  it off.
 
 ## Build from source
 
@@ -93,7 +84,8 @@ downloaded on a Mac may need `xattr -d com.apple.quarantine amtui`.
 ```
 amtui            open the player (q or closing the window stops the music)
 amtui --keep     same, but q leaves the music playing (Q still stops it)
-amtui login      sign in to Apple Music (Linux, once; on macOS sign in in the Music app)
+amtui login      sign in to Apple Music once (the window closes by itself)
+amtui setup      get the playback engine now (--update: newer versions)
 amtui toggle     play/pause        amtui next | prev
 amtui status     one-line "now playing" (for Waybar or a status bar)
 amtui stop       stop playback (Linux: and shut the engine down)
