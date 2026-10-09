@@ -37,12 +37,12 @@ engine:
   stage: test
   image: golang:1.27
   script:
+    # Nothing pre-installed: amtui has to find and install Chrome's libraries.
     - apt-get update -qq
-    - apt-get install -y -qq --no-install-recommends ca-certificates fonts-liberation libasound2 libatk-bridge2.0-0 libatk1.0-0 libcups2 libgbm1 libgtk-3-0 libnspr4 libnss3 libpango-1.0-0 libxcomposite1 libxdamage1 libxkbcommon0 libxrandr2 >/dev/null
-    - go run . doctor
+    - AMTUI_YES=1 go run . doctor
   rules:
     - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
-      changes: [engine.go, doctor.go, backend.go, bridge.go]
+      changes: [engine.go, doctor.go, backend.go, bridge.go, deps_linux.go]
 
 snapshot:
   stage: build

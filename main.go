@@ -1,6 +1,7 @@
 package main
 
 import (
+	"errors"
 	"fmt"
 	"os"
 	"os/signal"
@@ -47,6 +48,14 @@ func main() {
 		// progress shows, rather than behind the player's splash screen.
 		if _, err := setupEngine(false, printProgress); err != nil {
 			fail(err)
+		}
+		// Likewise the first sign-in: open the window instead of a player
+		// that can only say "not signed in".
+		if !signedIn() {
+			fmt.Println("amtui: not signed in to Apple Music yet")
+			if !signIn() {
+				fail(errors.New("not signed in: the sign-in window was closed"))
+			}
 		}
 		if os.Getenv("AMTUI_SIXEL") == "" && probeSixel() {
 			os.Setenv("AMTUI_SIXEL", "1")

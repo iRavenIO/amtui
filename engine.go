@@ -233,6 +233,9 @@ func setupEngine(update bool, progress func(string)) (engineState, error) {
 	if err != nil {
 		return engineState{}, fmt.Errorf("could not get Chrome for Testing: %w", err)
 	}
+	if err := ensureLibs(exe, progress); err != nil {
+		return engineState{}, err
+	}
 	// Earlier versions put a separate Widevine into the profile; the one
 	// inside Chrome for Testing is the one to use now.
 	os.RemoveAll(filepath.Join(profileDir(), "WidevineCdm"))
@@ -255,11 +258,19 @@ func pruneOld(dir, prefix, keep string) {
 	}
 }
 
-// rootFlags: Chrome refuses to start as root unless its sandbox is off
-// (containers, CI). A normal user keeps the sandbox.
-func rootFlags() []string {
+// platformFlags are the Chrome switches every launch needs here.
+func platformFlags() []string {
+	var f []string
+	// Chrome refuses to start as root unless its sandbox is off (containers,
+	// CI). A normal user keeps the sandbox.
 	if os.Geteuid() == 0 {
-		return []string{"--no-sandbox"}
+		f = append(f, "--no-sandbox")
 	}
-	return nil
+	// On macOS Chrome asks for the login Keychain on its first start; a hidden
+	// browser cannot show that prompt. The mock keychain keeps the profile's
+	// own key instead.
+	if runtime.GOOS == "darwin" {
+		f = append(f, "--use-mock-keychain")
+	}
+	return f
 }

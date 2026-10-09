@@ -63,11 +63,14 @@ func doctor() error {
 		return fmt.Errorf("Chrome for Testing: %w", err)
 	}
 	say("browser: Chrome for Testing " + chromeVersion)
+	if err := ensureLibs(exe, say); err != nil {
+		return err
+	}
 	say("Widevine (inside the browser): " + bundledWidevine(exe))
 
 	logPath := filepath.Join(base, "browser.log")
 	logf, _ := os.Create(logPath)
-	cmd := exec.Command(exe, append(rootFlags(),
+	cmd := exec.Command(exe, append(platformFlags(),
 		"--user-data-dir="+profile,
 		"--disable-component-update",
 		"--headless=new",

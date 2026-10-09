@@ -40,14 +40,22 @@ archives for macOS and Linux (amd64 and arm64) with checksums.
 ## First run
 
 ```sh
-amtui login   # once: a window opens, sign in to Apple Music, it closes by itself
-amtui         # play
+amtui
 ```
 
-The first start downloads the playback engine from Google into amtui's own
-folder, about 170 MB: Chrome for Testing, which carries the Widevine module
-that decrypts Apple Music. It cannot be bundled into amtui, but it needs no
-installer and no `sudo`. `amtui setup --update` fetches a newer version later.
+The first start does everything that is needed, once:
+
+1. It downloads the playback engine from Google into amtui's own folder,
+   about 170 MB: Chrome for Testing, which carries the Widevine module that
+   decrypts Apple Music. It cannot be bundled into amtui, but it needs no
+   installer and no `sudo`.
+2. On Linux it checks that the system has the libraries Chrome needs and, if
+   some are missing, offers to install them with apt, dnf, zypper or pacman
+   (`AMTUI_YES=1` answers yes, for scripts). macOS needs nothing.
+3. If you are not signed in yet, it opens Apple Music in a window; sign in and
+   the window closes by itself. `amtui login` does the same at any time.
+
+`amtui setup --update` fetches a newer engine later.
 
 Files live in `~/Library/Application Support/amtui` on macOS and
 `~/.local/share/applemusic-tui` on Linux.
@@ -56,9 +64,9 @@ Files live in `~/Library/Application Support/amtui` on macOS and
 
 - An Apple Music subscription.
 - Linux: the usual desktop libraries Chrome needs (NSS, GTK 3, ALSA and so
-  on). The deb and rpm packages pull them in; a desktop install has them
-  already. Chrome is built against glibc, so musl systems such as Alpine can
-  install amtui but cannot play.
+  on). A desktop has them, the deb and rpm packages pull them in, and amtui
+  offers to install any that are missing. Chrome is built against glibc, so
+  musl systems such as Alpine can install amtui but cannot play.
 - Linux: PipeWire (`pw-record`, `pw-loopback`, `wpctl`) for the visualizer and
   karaoke. macOS cannot capture what the speakers play without a virtual audio
   device, so there the visualizer and karaoke are off and amtui says so.

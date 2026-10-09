@@ -65,7 +65,7 @@ func startBrowser(headless bool) (*exec.Cmd, error) {
 	}
 	// Widevine is the copy inside Chrome for Testing; component updates
 	// would only download another one into the profile.
-	args := append(rootFlags(),
+	args := append(platformFlags(),
 		"--user-data-dir="+profileDir(),
 		"--disable-component-update",
 		"--autoplay-policy=no-user-gesture-required",
@@ -311,9 +311,10 @@ func stopEngine() {
 	closeBrowser()
 }
 
-// login opens a visible window on music.apple.com to sign in once, and
-// closes it by itself as soon as Apple Music says the user is signed in.
-func login() {
+// signIn opens a visible window on music.apple.com and waits until Apple
+// Music says the user is signed in, then closes it. It returns false when
+// the window was closed first, or after 15 minutes.
+func signIn() bool {
 	if browserUp() {
 		closeBrowser()
 	}
@@ -321,27 +322,54 @@ func login() {
 	if err != nil {
 		fail(err)
 	}
-	fmt.Println("Apple Music is open in a window. Sign in there; it closes by itself once you are in.")
-	done := make(chan struct{})
-	go func() { cmd.Wait(); close(done) }()
-	for {
+	fmt.Println("amtui: Apple Music is open in a window. Sign in there; it closes by itself once you are in.")
+	exited := make(chan struct{})
+	go func() { cmd.Wait(); close(exited) }()
+	misses := 0
+	for deadline := time.Now().Add(15 * time.Minute); time.Now().Before(deadline); {
 		select {
-		case <-done:
-			fmt.Println("The window was closed. Run amtui (or amtui login again if you did not sign in).")
-			return
+		case <-exited:
+			return false
 		case <-time.After(2 * time.Second):
 		}
 		b, err := connect()
 		if err != nil {
+			// On macOS closing the last window leaves Chrome running with no
+			// page; a few misses in a row mean the user closed it.
+			misses++
+			if misses >= 3 && browserUp() {
+				closeBrowser()
+				return false
+			}
 			continue
 		}
+		misses = 0
 		var auth bool
 		err = b.Call(&auth, "authorized")
 		b.Close()
 		if err == nil && auth {
 			closeBrowser()
-			fmt.Println("Signed in. Run: amtui")
-			return
+			return true
 		}
 	}
+	closeBrowser()
+	return false
+}
+
+// signedIn starts the engine if needed and asks Apple Music.
+func signedIn() bool {
+	p, auth, err := ensureEngine()
+	if err != nil {
+		fail(err)
+	}
+	p.Close()
+	return auth
+}
+
+func login() {
+	if signIn() {
+		fmt.Println("Signed in. Run: amtui")
+		return
+	}
+	fmt.Println("Not signed in: the window was closed. Run amtui login to try again.")
 }
