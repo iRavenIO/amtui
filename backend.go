@@ -65,8 +65,8 @@ func startBrowser(headless bool) (*exec.Cmd, error) {
 	}
 	// Component updates stay on: on macOS that is how Chrome registers the
 	// Widevine CDM that setupEngine put into the profile.
-	args := []string{
-		"--user-data-dir=" + profileDir(),
+	args := append(rootFlags(),
+		"--user-data-dir="+profileDir(),
 		"--autoplay-policy=no-user-gesture-required",
 		fmt.Sprintf("--remote-debugging-port=%d", debugPort),
 		"--remote-debugging-address=127.0.0.1",
@@ -75,7 +75,7 @@ func startBrowser(headless bool) (*exec.Cmd, error) {
 		"--disable-background-timer-throttling",
 		"--disable-renderer-backgrounding",
 		"--disable-backgrounding-occluded-windows",
-	}
+	)
 	if headless {
 		args = append(args, "--headless=new", "https://music.apple.com/")
 	} else {

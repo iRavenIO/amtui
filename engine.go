@@ -357,3 +357,12 @@ func pruneOld(dir, prefix, keep string) {
 		}
 	}
 }
+
+// rootFlags: Chrome refuses to start as root unless its sandbox is off
+// (containers, CI). A normal user keeps the sandbox.
+func rootFlags() []string {
+	if os.Geteuid() == 0 {
+		return []string{"--no-sandbox"}
+	}
+	return nil
+}

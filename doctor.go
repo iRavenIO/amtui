@@ -71,14 +71,14 @@ func doctor() error {
 
 	logPath := filepath.Join(base, "browser.log")
 	logf, _ := os.Create(logPath)
-	cmd := exec.Command(exe,
+	cmd := exec.Command(exe, append(rootFlags(),
 		"--user-data-dir="+profile,
 		"--headless=new",
 		"--no-first-run", "--no-default-browser-check",
 		"--autoplay-policy=no-user-gesture-required",
 		fmt.Sprintf("--remote-debugging-port=%d", doctorPort),
 		"--remote-debugging-address=127.0.0.1",
-		"https://music.apple.com/")
+		"https://music.apple.com/")...)
 	cmd.Stdout, cmd.Stderr = logf, logf
 	if err := cmd.Start(); err != nil {
 		return fmt.Errorf("starting the browser: %w (log: %s)", err, logPath)
@@ -96,7 +96,7 @@ func doctor() error {
 		}
 	}
 	if err != nil {
-		return fmt.Errorf("talking to the browser: %w (log: %s)", err, logPath)
+		return fmt.Errorf("talking to the browser: %w\nlast lines of %s:\n%s", err, logPath, tail(logPath, 15))
 	}
 	for _, k := range []string{"page", "musickit", "aac", "keySystem", "challengeBytes", "error", "ua"} {
 		if v, ok := res[k]; ok {
@@ -156,4 +156,13 @@ func doctorEval(expr string) (map[string]any, error) {
 			return m.Result.Result.Value, nil
 		}
 	}
+}
+
+func tail(path string, n int) string {
+	data, _ := os.ReadFile(path)
+	lines := strings.Split(strings.TrimSpace(string(data)), "\n")
+	if len(lines) > n {
+		lines = lines[len(lines)-n:]
+	}
+	return strings.Join(lines, "\n")
 }
