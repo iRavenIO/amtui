@@ -97,7 +97,14 @@ amtui setup      get the playback engine now (--update: newer versions)
 amtui toggle     play/pause        amtui next | prev
 amtui status     one-line "now playing" (for Waybar or a status bar)
 amtui stop       stop playback (Linux: and shut the engine down)
+amtui search QUERY        songs, albums and playlists, one per line with a TYPE:ID
+amtui play QUERY          play the best match (--song, --album, --playlist)
+amtui play --id TYPE:ID   play exactly one result of amtui search
+amtui play | amtui pause  resume, or pause
 ```
+
+The commands use the engine that is already running, so the open player
+shows what they do; scripts and assistants can drive the music this way.
 
 Press `?` in the player for every key. The main ones:
 
