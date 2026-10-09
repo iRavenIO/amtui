@@ -63,16 +63,13 @@ func doctor() error {
 		return fmt.Errorf("Chrome for Testing: %w", err)
 	}
 	say("browser: Chrome for Testing " + chromeVersion)
-	wv, err := installWidevine(profile, p, chromeVersion, say)
-	if err != nil {
-		return fmt.Errorf("Widevine: %w", err)
-	}
-	say("Widevine: " + wv)
+	say("Widevine (inside the browser): " + bundledWidevine(exe))
 
 	logPath := filepath.Join(base, "browser.log")
 	logf, _ := os.Create(logPath)
 	cmd := exec.Command(exe, append(rootFlags(),
 		"--user-data-dir="+profile,
+		"--disable-component-update",
 		"--headless=new",
 		"--no-first-run", "--no-default-browser-check",
 		"--autoplay-policy=no-user-gesture-required",

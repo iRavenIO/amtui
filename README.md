@@ -44,10 +44,10 @@ amtui login   # once: a window opens, sign in to Apple Music, it closes by itsel
 amtui         # play
 ```
 
-The first start downloads the playback engine from Google, about 200 MB, into
-amtui's own folder: Chrome for Testing and the Widevine module that decrypts
-Apple Music. They cannot be bundled into amtui, but they need no installer and
-no `sudo`. `amtui setup --update` fetches newer versions later.
+The first start downloads the playback engine from Google into amtui's own
+folder, about 170 MB: Chrome for Testing, which carries the Widevine module
+that decrypts Apple Music. It cannot be bundled into amtui, but it needs no
+installer and no `sudo`. `amtui setup --update` fetches a newer version later.
 
 Files live in `~/Library/Application Support/amtui` on macOS and
 `~/.local/share/applemusic-tui` on Linux.

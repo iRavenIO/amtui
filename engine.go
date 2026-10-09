@@ -3,9 +3,6 @@ package main
 import (
 	"archive/zip"
 	"bytes"
-	"crypto/sha256"
-	"encoding/binary"
-	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -18,15 +15,14 @@ import (
 	"time"
 )
 
-// The playback engine is the same everywhere: Google's Chrome for Testing
-// with Google's Widevine CDM, both downloaded from Google into amtui's own
-// folder. Neither may be bundled, but neither needs an installer or sudo.
+// The playback engine is the same everywhere: Google's Chrome for Testing,
+// which carries Google's Widevine CDM inside it, downloaded from Google into
+// amtui's own folder. It may not be bundled into amtui, but it needs no
+// installer and no sudo.
 
 type enginePlatform struct {
-	cft      string // Chrome for Testing platform name
-	exe      string // browser executable inside the unpacked zip
-	os, arch string // Widevine update request
-	platform string
+	cft string // Chrome for Testing platform name
+	exe string // browser executable inside the unpacked zip
 }
 
 func currentEnginePlatform() (enginePlatform, error) {
@@ -37,13 +33,13 @@ func currentEnginePlatform() (enginePlatform, error) {
 	}
 	switch runtime.GOOS + "/" + runtime.GOARCH {
 	case "linux/amd64":
-		return enginePlatform{"linux64", "chrome-linux64/chrome", "linux", "x64", "Linux"}, nil
+		return enginePlatform{"linux64", "chrome-linux64/chrome"}, nil
 	case "linux/arm64":
-		return enginePlatform{"linux-arm64", "chrome-linux-arm64/chrome", "linux", "arm64", "Linux"}, nil
+		return enginePlatform{"linux-arm64", "chrome-linux-arm64/chrome"}, nil
 	case "darwin/arm64":
-		return enginePlatform{"mac-arm64", "chrome-mac-arm64/Google Chrome for Testing.app/Contents/MacOS/Google Chrome for Testing", "mac", "arm64", "Mac OS X"}, nil
+		return enginePlatform{"mac-arm64", "chrome-mac-arm64/Google Chrome for Testing.app/Contents/MacOS/Google Chrome for Testing"}, nil
 	case "darwin/amd64":
-		return enginePlatform{"mac-x64", "chrome-mac-x64/Google Chrome for Testing.app/Contents/MacOS/Google Chrome for Testing", "mac", "x64", "Mac OS X"}, nil
+		return enginePlatform{"mac-x64", "chrome-mac-x64/Google Chrome for Testing.app/Contents/MacOS/Google Chrome for Testing"}, nil
 	}
 	return enginePlatform{}, fmt.Errorf("no playback engine for %s/%s", runtime.GOOS, runtime.GOARCH)
 }
@@ -164,123 +160,29 @@ func unzip(data []byte, dest string) error {
 
 // ---------- Widevine ----------
 
-const widevineAppID = "oimompecagnajdejgnnjijobebaeigek"
-
-type widevineUpdate struct {
-	Version, URL, SHA256 string
-}
-
-// latestWidevine asks Google's component updater, as Chrome itself does.
-func latestWidevine(p enginePlatform, chromeVersion string) (widevineUpdate, error) {
-	req := map[string]any{"request": map[string]any{
-		"@os": p.os, "@updater": "chrome", "acceptformat": "crx3", "protocol": "3.1",
-		"arch": p.arch, "nacl_arch": p.arch, "prodversion": chromeVersion, "updaterversion": chromeVersion,
-		"os":  map[string]any{"arch": p.arch, "platform": p.platform, "version": "1"},
-		"app": []any{map[string]any{"appid": widevineAppID, "version": "0.0.0.0", "updatecheck": map[string]any{}}},
-	}}
-	body, _ := json.Marshal(req)
-	resp, err := dlClient.Post("https://update.googleapis.com/service/update2/json", "application/json", bytes.NewReader(body))
-	if err != nil {
-		return widevineUpdate{}, err
+// Chrome for Testing ships Widevine inside it (WidevineCdm next to the
+// binary on Linux, in the framework on macOS); bundledWidevine reads its
+// version for display.
+func bundledWidevine(exe string) string {
+	root := filepath.Dir(exe)
+	if runtime.GOOS == "darwin" {
+		// .../Google Chrome for Testing.app/Contents/MacOS/<exe>
+		root = filepath.Join(filepath.Dir(root), "Frameworks")
 	}
-	defer resp.Body.Close()
-	data, err := io.ReadAll(resp.Body)
-	if err != nil {
-		return widevineUpdate{}, err
-	}
-	data = bytes.TrimPrefix(data, []byte(")]}'"))
-	var doc struct {
-		Response struct {
-			App []struct {
-				UpdateCheck struct {
-					Status string `json:"status"`
-					URLs   struct {
-						URL []struct {
-							Codebase string `json:"codebase"`
-						} `json:"url"`
-					} `json:"urls"`
-					Manifest struct {
-						Version  string `json:"version"`
-						Packages struct {
-							Package []struct {
-								Name   string `json:"name"`
-								SHA256 string `json:"hash_sha256"`
-							} `json:"package"`
-						} `json:"packages"`
-					} `json:"manifest"`
-				} `json:"updatecheck"`
-			} `json:"app"`
-		} `json:"response"`
-	}
-	if err := json.Unmarshal(data, &doc); err != nil {
-		return widevineUpdate{}, fmt.Errorf("widevine update answer: %w", err)
-	}
-	if len(doc.Response.App) == 0 || doc.Response.App[0].UpdateCheck.Status != "ok" {
-		return widevineUpdate{}, errors.New("Google offered no Widevine for this platform")
-	}
-	uc := doc.Response.App[0].UpdateCheck
-	pkg := uc.Manifest.Packages.Package[0]
-	base := ""
-	for _, u := range uc.URLs.URL {
-		if strings.HasPrefix(u.Codebase, "https://") {
-			base = u.Codebase
-			break
+	var found string
+	filepath.WalkDir(root, func(path string, d os.DirEntry, err error) error {
+		if err == nil && found == "" && d.Name() == "manifest.json" && filepath.Base(filepath.Dir(path)) == "WidevineCdm" {
+			var m struct {
+				Version string `json:"version"`
+			}
+			if data, err := os.ReadFile(path); err == nil && json.Unmarshal(data, &m) == nil {
+				found = m.Version
+			}
+			return filepath.SkipAll
 		}
-	}
-	if base == "" && len(uc.URLs.URL) > 0 {
-		base = strings.Replace(uc.URLs.URL[0].Codebase, "http://", "https://", 1)
-	}
-	return widevineUpdate{uc.Manifest.Version, base + pkg.Name, pkg.SHA256}, nil
-}
-
-// installWidevine puts the CDM where Chrome's component updater keeps it,
-// <profile>/WidevineCdm/<version>, and writes the hint Linux Chrome reads.
-func installWidevine(profile string, p enginePlatform, chromeVersion string, progress func(string)) (string, error) {
-	up, err := latestWidevine(p, chromeVersion)
-	if err != nil {
-		return "", err
-	}
-	dest := filepath.Join(profile, "WidevineCdm", up.Version)
-	if _, err := os.Stat(filepath.Join(dest, "manifest.json")); err != nil {
-		progress("downloading Widevine " + up.Version)
-		crx, err := httpGet(up.URL)
-		if err != nil {
-			return "", err
-		}
-		sum := sha256.Sum256(crx)
-		if hex.EncodeToString(sum[:]) != up.SHA256 {
-			return "", errors.New("Widevine download does not match Google's checksum")
-		}
-		zipData, err := crx3Zip(crx)
-		if err != nil {
-			return "", err
-		}
-		tmp := dest + ".partial"
-		os.RemoveAll(tmp)
-		if err := unzip(zipData, tmp); err != nil {
-			return "", err
-		}
-		if err := os.Rename(tmp, dest); err != nil {
-			return "", err
-		}
-	}
-	hint, _ := json.Marshal(map[string]string{"Path": dest})
-	if err := os.WriteFile(filepath.Join(profile, "WidevineCdm", "latest-component-updated-widevine-cdm"), hint, 0o644); err != nil {
-		return "", err
-	}
-	return up.Version, nil
-}
-
-// crx3Zip strips the CRX3 header: "Cr24", version 3, header length, header.
-func crx3Zip(crx []byte) ([]byte, error) {
-	if len(crx) < 12 || string(crx[:4]) != "Cr24" || binary.LittleEndian.Uint32(crx[4:8]) != 3 {
-		return nil, errors.New("not a CRX3 file")
-	}
-	n := binary.LittleEndian.Uint32(crx[8:12])
-	if int(12+n) > len(crx) {
-		return nil, errors.New("truncated CRX3 file")
-	}
-	return crx[12+n:], nil
+		return nil
+	})
+	return found
 }
 
 // ---------- setup ----------
@@ -306,9 +208,6 @@ func loadEngineState() (engineState, bool) {
 	if _, err := os.Stat(st.Chrome); err != nil {
 		return st, false
 	}
-	if _, err := os.Stat(filepath.Join(profileDir(), "WidevineCdm", st.Widevine, "manifest.json")); err != nil {
-		return st, false
-	}
 	return st, true
 }
 
@@ -325,7 +224,7 @@ func setupEngine(update bool, progress func(string)) (engineState, error) {
 		return engineState{}, err
 	}
 	if _, ok := loadEngineState(); !ok {
-		progress("first run: getting the playback engine from Google (Chrome for Testing and Widevine, about 200 MB, once)")
+		progress("first run: getting the playback engine from Google (Chrome for Testing with Widevine, about 170 MB, once)")
 	}
 	if err := os.MkdirAll(profileDir(), 0o755); err != nil {
 		return engineState{}, err
@@ -334,17 +233,15 @@ func setupEngine(update bool, progress func(string)) (engineState, error) {
 	if err != nil {
 		return engineState{}, fmt.Errorf("could not get Chrome for Testing: %w", err)
 	}
-	wv, err := installWidevine(profileDir(), p, version, progress)
-	if err != nil {
-		return engineState{}, fmt.Errorf("could not get Widevine: %w", err)
-	}
-	st := engineState{Chrome: exe, ChromeVersion: version, Widevine: wv}
+	// Earlier versions put a separate Widevine into the profile; the one
+	// inside Chrome for Testing is the one to use now.
+	os.RemoveAll(filepath.Join(profileDir(), "WidevineCdm"))
+	st := engineState{Chrome: exe, ChromeVersion: version, Widevine: bundledWidevine(exe)}
 	data, _ := json.MarshalIndent(st, "", "  ")
 	if err := os.WriteFile(engineStateFile(), data, 0o644); err != nil {
 		return st, err
 	}
 	pruneOld(engineDir(), "chrome-", "chrome-"+version)
-	pruneOld(filepath.Join(profileDir(), "WidevineCdm"), "", wv)
 	return st, nil
 }
 

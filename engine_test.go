@@ -3,7 +3,6 @@ package main
 import (
 	"archive/zip"
 	"bytes"
-	"encoding/binary"
 	"os"
 	"path/filepath"
 	"runtime"
@@ -50,25 +49,6 @@ func TestUnzipRejectsEscapingPaths(t *testing.T) {
 	zw.Close()
 	if err := unzip(buf.Bytes(), t.TempDir()); err == nil {
 		t.Fatal("a path outside the target was accepted")
-	}
-}
-
-func TestCRX3Zip(t *testing.T) {
-	payload := testZip(t)
-	header := []byte("signed header")
-	crx := []byte("Cr24")
-	crx = binary.LittleEndian.AppendUint32(crx, 3)
-	crx = binary.LittleEndian.AppendUint32(crx, uint32(len(header)))
-	crx = append(append(crx, header...), payload...)
-	got, err := crx3Zip(crx)
-	if err != nil || !bytes.Equal(got, payload) {
-		t.Fatalf("crx3Zip: %v", err)
-	}
-	if _, err := crx3Zip([]byte("PK\x03\x04 not a crx")); err == nil {
-		t.Fatal("accepted a non-CRX file")
-	}
-	if _, err := crx3Zip(crx[:20]); err == nil {
-		t.Fatal("accepted a truncated CRX")
 	}
 }
 
