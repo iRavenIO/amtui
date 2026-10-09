@@ -18,6 +18,11 @@ const usage = `amtui: Apple Music in the terminal
   amtui setup      get the playback engine now (done by itself on the first run);
                    amtui setup --update fetches newer versions
   amtui toggle     play/pause        amtui next | prev
+  amtui search QUERY             songs, albums and playlists, one per line
+  amtui play QUERY               play the best match (--song, --album, --playlist)
+  amtui play --id TYPE:ID        play one result of amtui search exactly
+  amtui play | amtui pause       resume, or pause
+                   (these use the running engine, the one the open player shows)
   amtui status     one-line "now playing" (for Waybar)
   amtui stop       stop playback and shut the engine down
   amtui --version  print the version
@@ -78,6 +83,12 @@ func main() {
 		login()
 	case "stop":
 		stopEngine()
+	case "search":
+		runRemote(searchCmd(os.Args[2:]))
+	case "play":
+		runRemote(playCmd(os.Args[2:]))
+	case "pause":
+		runRemote(pauseCmd())
 	case "toggle", "next", "prev":
 		b, auth, err := ensureEngine()
 		if err != nil {
