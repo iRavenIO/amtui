@@ -68,12 +68,18 @@ homebrew_casks:
       email: kousha@iraven.io
     skip_upload: '{{ if isEnvSet "TAP_SSH_KEY" }}false{{ else }}true{{ end }}'
     # The binaries are not signed by Apple, so clear the download quarantine.
-    hooks:
-      post:
-        install: |
-          if OS.mac?
-            system_command "/usr/bin/xattr", args: ["-dr", "com.apple.quarantine", "#{staged_path}/amtui"]
-          end
+    # Homebrew 7 wants the declarative postflight_steps, which GoReleaser
+    # 2.18 cannot generate yet, hence the custom block.
+    custom_block: |
+      postflight_steps do
+        on_macos do
+          run "/usr/bin/xattr",
+              args:           ["-dr", "com.apple.quarantine", "amtui"],
+              chdir:          ".",
+              writable_paths: ["amtui"],
+              must_succeed:   false
+        end
+      end
 
 aurs:
   - name: amtui-bin
