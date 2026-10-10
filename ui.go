@@ -2,6 +2,7 @@ package main
 
 import (
 	"fmt"
+	"gitlab.com/koushamad/tuikit/cmdline"
 	"image"
 	"math"
 	"strings"
@@ -164,6 +165,9 @@ type model struct {
 	kar *Karaoke // mic → speakers while the music plays
 
 	showHelp bool // the "?" shortcut screen
+
+	cmd     *cmdline.Line // the : command line
+	cmdOpen bool
 
 	// Big lyrics in the visualizer: an index into lyricSizes, and rendered lines.
 	lyrSize  int
@@ -393,6 +397,9 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	case flashMsg:
 		m.flash = ""
 		return m, nil
+	case cmdFlash:
+		m.flash = string(msg)
+		return m, flashAfter()
 
 	case tea.KeyMsg:
 		return m.handleKey(msg)
@@ -401,6 +408,25 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 }
 
 func (m model) handleKey(k tea.KeyMsg) (tea.Model, tea.Cmd) {
+	if m.cmdOpen {
+		switch res, line := m.cmd.Key(k, m); res {
+		case cmdline.Run:
+			m.cmdOpen = false
+			return m.runCommand(line)
+		case cmdline.Closed:
+			m.cmdOpen = false
+		}
+		return m, nil
+	}
+	if k.String() == ":" && !m.searching {
+		if m.cmd == nil {
+			m.cmd = cmdline.New(cmdHistoryPath())
+		}
+		m.showHelp = false
+		m.cmdOpen = true
+		m.cmd.Open("", m)
+		return m, nil
+	}
 	if m.searching {
 		switch k.String() {
 		case "esc":
@@ -685,10 +711,10 @@ func (m model) View() string {
 	}
 
 	if m.showHelp {
-		return m.helpView()
+		return m.withCmdline(m.helpView())
 	}
 	if m.viz {
-		return m.vizView()
+		return m.withCmdline(m.vizView())
 	}
 	header := m.header()
 	bh := m.bodyH()
@@ -717,7 +743,14 @@ func (m model) View() string {
 		x := sidebarW + cw + 2 + (inner-cols)/2
 		frame = overlaySixel(frame, x, 2, rows, m.sixelFor(side))
 	}
-	return frame
+	return m.withCmdline(frame)
+}
+
+func (m model) withCmdline(frame string) string {
+	if !m.cmdOpen || m.cmd == nil {
+		return frame
+	}
+	return m.overlayCmdline(frame)
 }
 
 func (m model) panel(content string, w, h int, focused bool, title string) string {

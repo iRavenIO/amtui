@@ -51,6 +51,7 @@ var keyGroups = []keyGroup{
 	}},
 	{"App", [][2]string{
 		{"?", "this help"},
+		{":", "a command: play NAME, vol 50, seek 1:20, go albums ... (tab lists them)"},
 		{"q", "quit (stops the music)"},
 		{"Q", "quit and always stop the music"},
 	}},

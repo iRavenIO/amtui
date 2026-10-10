@@ -120,6 +120,7 @@ Press `?` in the player for every key. The main ones:
 | `x` `z` | bigger / smaller lyrics (visualizer) |
 | `K` | karaoke on / off (Linux) |
 | `,` `.` | karaoke voice volume |
+| `:` | a command, with a menu as you type: `:play blue train`, `:vol 50`, `:seek 1:20`, `:go albums`, `:open NAME` |
 
 Use headphones for karaoke, or the mic will pick up the speakers.
 

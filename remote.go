@@ -110,9 +110,21 @@ func playCmd(args []string) error {
 		return b.Call(nil, "playContainer", typ, id, 0)
 	}
 
+	said, err := playSearch(b, want, term)
+	if err != nil {
+		return err
+	}
+	fmt.Println(said)
+	return nil
+}
+
+// playSearch plays what a search finds first (of the kind wanted, or
+// any): an album or playlist whole; a song with the other songs found
+// after it, so the music goes on. It says what plays.
+func playSearch(b Player, want, term string) (string, error) {
 	var items []Item
 	if err := b.Call(&items, "search", term); err != nil {
-		return err
+		return "", err
 	}
 	var picked []Item
 	for _, it := range items {
@@ -121,17 +133,15 @@ func playCmd(args []string) error {
 		}
 	}
 	if len(picked) == 0 {
-		return fmt.Errorf("nothing found for %q", term)
+		return "", fmt.Errorf("nothing found for %q", term)
 	}
 	first := picked[0]
 	if kindOf(first) != "song" {
 		if err := b.Call(nil, "playContainer", first.Type, first.ID, 0); err != nil {
-			return err
+			return "", err
 		}
-		fmt.Printf("playing %s %s\n", kindOf(first), describe(first))
-		return nil
+		return fmt.Sprintf("playing %s %s", kindOf(first), describe(first)), nil
 	}
-	// A song: queue it with the other songs found, so the music goes on.
 	var ids []string
 	for _, it := range picked {
 		if kindOf(it) == "song" {
@@ -139,10 +149,9 @@ func playCmd(args []string) error {
 		}
 	}
 	if err := b.Call(nil, "playSongs", ids, 0); err != nil {
-		return err
+		return "", err
 	}
-	fmt.Printf("playing %s, then %d more songs found for %q\n", describe(first), len(ids)-1, term)
-	return nil
+	return fmt.Sprintf("playing %s, then %d more songs found for %q", describe(first), len(ids)-1, term), nil
 }
 
 func describe(it Item) string {
