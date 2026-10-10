@@ -10,7 +10,7 @@ require (
 	github.com/gorilla/websocket v1.5.3
 	github.com/lucasb-eyer/go-colorful v1.4.1
 	github.com/mattn/go-sixel v0.0.14
-	gitlab.com/koushamad/tuikit v0.0.0-00010101000000-000000000000
+	gitlab.com/koushamad/tuikit v0.0.0-20261010233452-cf399aa8baf0
 	golang.org/x/image v0.46.0
 	golang.org/x/sys v0.49.0
 	golang.org/x/term v0.47.0
@@ -37,5 +37,3 @@ require (
 	github.com/xo/terminfo v0.0.0-20220910002029-abceb7e1c41e // indirect
 	golang.org/x/text v0.42.0 // indirect
 )
-
-replace gitlab.com/koushamad/tuikit => ../tuikit
