@@ -62,6 +62,9 @@ func doctor() error {
 	if err != nil {
 		return fmt.Errorf("Chrome for Testing: %w", err)
 	}
+	if v := os.Getenv("AMTUI_DOCTOR_EXE"); v != "" {
+		exe, chromeVersion = v, "custom ("+filepath.Base(v)+")"
+	}
 	say("browser: Chrome for Testing " + chromeVersion)
 	if err := ensureLibs(exe, say); err != nil {
 		return err
@@ -70,15 +73,25 @@ func doctor() error {
 
 	logPath := filepath.Join(base, "browser.log")
 	logf, _ := os.Create(logPath)
-	cmd := exec.Command(exe, append(platformFlags(),
+	// AMTUI_DOCTOR_EXE and AMTUI_DOCTOR_HEADLESS=0 let a different browser,
+	// or a visible one, be tested by hand.
+	flags := append(platformFlags(),
 		"--user-data-dir="+profile,
-		"--disable-component-update",
-		"--headless=new",
 		"--no-first-run", "--no-default-browser-check",
 		"--autoplay-policy=no-user-gesture-required",
 		fmt.Sprintf("--remote-debugging-port=%d", doctorPort),
 		"--remote-debugging-address=127.0.0.1",
-		"https://music.apple.com/")...)
+		"https://music.apple.com/")
+	switch os.Getenv("AMTUI_DOCTOR_UPDATE") {
+	case "0": // off, even where the platform would allow it
+	case "1": // on, even where the platform would turn it off
+	default:
+		flags = append(flags, componentUpdateFlags()...)
+	}
+	if os.Getenv("AMTUI_DOCTOR_HEADLESS") != "0" {
+		flags = append(flags, "--headless=new")
+	}
+	cmd := exec.Command(exe, flags...)
 	cmd.Stdout, cmd.Stderr = logf, logf
 	if err := cmd.Start(); err != nil {
 		return fmt.Errorf("starting the browser: %w (log: %s)", err, logPath)

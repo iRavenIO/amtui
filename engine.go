@@ -274,3 +274,16 @@ func platformFlags() []string {
 	}
 	return f
 }
+
+// componentUpdateFlags returns the switches that decide whether Chrome may
+// keep its components (above all Widevine) up to date. On Linux the Widevine
+// copy inside Chrome for Testing registers as it is, so updates are off: they
+// would only download another one into the profile. On macOS that copy stays
+// unregistered unless the component updater runs — without it every song
+// plays as a 90-second preview instead of full DRM playback.
+func componentUpdateFlags() []string {
+	if runtime.GOOS == "linux" {
+		return []string{"--disable-component-update"}
+	}
+	return nil
+}
