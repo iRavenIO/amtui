@@ -673,11 +673,10 @@ func (m model) playFrom(v *view, i int) tea.Cmd {
 const sidebarW = 27
 
 func (m model) bodyH() int {
-	h := m.h - 1 /*header*/ - 7 /*player*/ - 1 /*help*/
-	if h < 5 {
-		h = 5
-	}
-	return h
+	// The body takes whatever is left after the header, the player and the
+	// help line. It can be zero on a short window; View then drops it
+	// instead of letting the frame grow past the last row.
+	return max(0, m.h-1 /*header*/ -7 /*player*/ -1 /*help*/)
 }
 
 func (m model) rightW() int {
@@ -691,7 +690,7 @@ func (m model) rightW() int {
 	return w
 }
 
-func (m model) listRows() int { return m.bodyH() - 4 }
+func (m model) listRows() int { return max(0, m.bodyH()-4) }
 
 func (m model) View() string {
 	if m.w == 0 {
@@ -732,12 +731,34 @@ func (m model) View() string {
 		}
 		center = m.panel(m.listView(cw-4, bh-2), cw, bh, m.focus == 1, title)
 	}
-	body := lipgloss.JoinHorizontal(lipgloss.Top, side, center)
-	if rw > 0 {
-		body = lipgloss.JoinHorizontal(lipgloss.Top, body, m.panel(m.nowPanel(rw-4, bh-2), rw, bh, false, "Now Playing"))
+	// The frame is assembled to never grow past the last row: whatever the
+	// window height, a frame taller than the terminal scrolls the alternate
+	// screen and the top of the UI is pushed out of the window.
+	parts := make([]string, 0, 4)
+	if m.h >= 8 {
+		parts = append(parts, header)
 	}
-	frame := lipgloss.JoinVertical(lipgloss.Left, header, body, m.player(), m.help())
-	if m.useSixel() {
+	if bh >= 1 {
+		body := lipgloss.JoinHorizontal(lipgloss.Top, side, center)
+		if rw > 0 {
+			body = lipgloss.JoinHorizontal(lipgloss.Top, body, m.panel(m.nowPanel(rw-4, bh-2), rw, bh, false, "Now Playing"))
+		}
+		parts = append(parts, body)
+	}
+	parts = append(parts, m.player())
+	// The help line only when the whole frame still fits in the window.
+	lines := 7 // the player
+	if m.h >= 8 {
+		lines++ // the header
+	}
+	if bh >= 1 {
+		lines += bh // the body
+	}
+	if lines+1 <= m.h {
+		parts = append(parts, m.help())
+	}
+	frame := lipgloss.JoinVertical(lipgloss.Left, parts...)
+	if m.useSixel() && bh >= 3 {
 		inner := rw - 4
 		cols, rows, side := m.sixelArtDims(inner, m.artMaxRows(bh-2))
 		x := sidebarW + cw + 2 + (inner-cols)/2
@@ -1050,11 +1071,15 @@ func (m model) player() string {
 	if artCols > 0 {
 		tw = inner - artCols - 2
 	}
+	if tw < 8 {
+		artCols, art, tw = 0, nil, inner // no room for both: keep the text
+	}
 
 	title, sub := m.s.dim.Render("Nothing playing. Press enter on a song"), ""
 	if np != nil {
 		title = lipgloss.NewStyle().Foreground(lipgloss.Color(m.artTint)).Bold(true).Render(truncate(np.Name, tw-12))
 		sub = m.s.fg.Render(truncate(np.Artist, tw/2)) + m.s.muted.Render("  ·  ") + m.s.dim.Render(truncate(np.Album, tw/2-6))
+		sub = truncate(sub, tw)
 	}
 	stateIcon := ""
 	switch m.st.St {
@@ -1063,12 +1088,13 @@ func (m model) player() string {
 	case stLoading, stWaiting:
 		stateIcon = m.spin.View()
 	}
-	line1 := title + "  " + stateIcon
+	line1 := truncate(title+"  "+stateIcon, tw)
 
 	// progress
 	tl, tr := fmtTime(m.now()), fmtTime(m.st.Dur)
 	barW := tw - lipgloss.Width(tl) - lipgloss.Width(tr) - 2
 	line3 := m.s.dim.Render(tl) + " " + m.progress(barW) + " " + m.s.dim.Render(tr)
+	line3 = truncate(line3, tw)
 
 	// controls
 	play := "\U000F040A"
@@ -1093,6 +1119,10 @@ func (m model) player() string {
 		q = m.s.muted.Render(fmt.Sprintf("  \U000F0411 %d/%d", m.st.Pos+1, m.st.Len))
 	}
 	line4 := ctl + "     " + shuf + "  " + rep + "     " + vol + q
+	if lipgloss.Width(line4) > tw {
+		line4 = ctl + "     " + shuf + "  " + rep + "     " + vol // drop the queue count
+	}
+	line4 = truncate(line4, tw)
 
 	textBlock := strings.Join([]string{line1, sub, line3, line4, ""}, "\n")
 	content := textBlock

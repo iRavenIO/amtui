@@ -101,6 +101,6 @@ func (m model) helpView() string {
 		foot = m.s.dim.Render("Visualizer and karaoke need to capture audio, which macOS only allows with a virtual device.") + "\n" + foot
 	}
 	box := lipgloss.NewStyle().Border(lipgloss.RoundedBorder()).BorderForeground(lipgloss.Color(m.th.Accent)).
-		Padding(1, 3).Render(m.gradient("Keyboard shortcuts", m.th.Accent, m.artTint) + "\n\n" + body + "\n\n" + foot)
+		Padding(1, 3).MaxHeight(max(1, m.h)).MaxWidth(max(1, m.w)).Render(m.gradient("Keyboard shortcuts", m.th.Accent, m.artTint) + "\n\n" + body + "\n\n" + foot)
 	return lipgloss.Place(m.w, m.h, lipgloss.Center, lipgloss.Center, box)
 }

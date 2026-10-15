@@ -152,14 +152,17 @@ func (m model) vizView() string {
 	if h < 30 {
 		lyrH = 5
 	}
+	if h < 11 { // title, spectrum, progress and help take the rest
+		lyrH = 1
+	}
 	// Big lyrics take the room they need and leave the spectrum at least 4 rows.
 	big := m.bigLyrics(w, h-3-2-4-4)
 	if big != nil {
 		lyrH = len(big.lines) + 4
 	}
 	areaH := h - 3 - lyrH - 2
-	if areaH < 4 {
-		areaH = 4
+	if areaH < 1 {
+		areaH = 1
 	}
 	st := vizStyles[m.vizStyle%len(vizStyles)]
 	area := st.draw(m, w, areaH)
