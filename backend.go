@@ -373,3 +373,14 @@ func login() {
 	}
 	fmt.Println("Not signed in: the window was closed. Run amtui login to try again.")
 }
+
+// logout forgets the sign-in: it stops the engine and deletes the browser
+// profile the Apple Music session lives in. The next `amtui login` then
+// starts from a clean page, which is how to switch to another account.
+func logout() {
+	stopEngine()
+	if err := os.RemoveAll(profileDir()); err != nil {
+		fail(err)
+	}
+	fmt.Println("Signed out. Run: amtui login")
+}

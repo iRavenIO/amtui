@@ -15,6 +15,7 @@ const usage = `amtui: Apple Music in the terminal
   amtui            open the player (q or closing the window stops the music)
   amtui --keep     same, but q leaves the music playing (Q still stops it)
   amtui login      sign in to Apple Music once (opens a window that closes itself)
+  amtui logout     forget the sign-in, to switch to another Apple account
   amtui setup      get the playback engine now (done by itself on the first run);
                    amtui setup --update fetches newer versions
   amtui toggle     play/pause        amtui next | prev
@@ -81,6 +82,8 @@ func main() {
 		}
 	case "login":
 		login()
+	case "logout":
+		logout()
 	case "stop":
 		stopEngine()
 	case "search":
