@@ -7,8 +7,8 @@ import (
 	"strings"
 
 	tea "github.com/charmbracelet/bubbletea"
-	"gitlab.com/koushamad/tuikit/cmdline"
-	"gitlab.com/koushamad/tuikit/ui"
+	"gitlab.com/koushamad/amtui/internal/tuikit/cmdline"
+	"gitlab.com/koushamad/amtui/internal/tuikit/ui"
 )
 
 // The command line (: as in vim), as in caltui, contui and mailtui: a

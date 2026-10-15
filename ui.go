@@ -2,7 +2,7 @@ package main
 
 import (
 	"fmt"
-	"gitlab.com/koushamad/tuikit/cmdline"
+	"gitlab.com/koushamad/amtui/internal/tuikit/cmdline"
 	"image"
 	"math"
 	"strings"
