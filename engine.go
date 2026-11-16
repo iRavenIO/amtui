@@ -236,9 +236,12 @@ func setupEngine(update bool, progress func(string)) (engineState, error) {
 	if err := ensureLibs(exe, progress); err != nil {
 		return engineState{}, err
 	}
-	// Earlier versions put a separate Widevine into the profile; the one
-	// inside Chrome for Testing is the one to use now.
-	os.RemoveAll(filepath.Join(profileDir(), "WidevineCdm"))
+	// Earlier versions put a separate Widevine into the profile; on Linux the
+	// one inside Chrome for Testing is the one to use now. On macOS the copy
+	// in the profile belongs to Chrome's component updater and stays.
+	if runtime.GOOS != "darwin" {
+		os.RemoveAll(filepath.Join(profileDir(), "WidevineCdm"))
+	}
 	st := engineState{Chrome: exe, ChromeVersion: version, Widevine: bundledWidevine(exe)}
 	data, _ := json.MarshalIndent(st, "", "  ")
 	if err := os.WriteFile(engineStateFile(), data, 0o644); err != nil {
@@ -271,6 +274,12 @@ func platformFlags() []string {
 	// own key instead.
 	if runtime.GOOS == "darwin" {
 		f = append(f, "--use-mock-keychain")
+	} else {
+		// On Linux Widevine is the copy inside Chrome for Testing; component
+		// updates would only download another one into the profile. On macOS
+		// Chrome offers Widevine only while the component updater runs, and
+		// without it Apple Music plays previews instead of whole songs.
+		f = append(f, "--disable-component-update")
 	}
 	return f
 }

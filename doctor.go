@@ -72,7 +72,6 @@ func doctor() error {
 	logf, _ := os.Create(logPath)
 	cmd := exec.Command(exe, append(platformFlags(),
 		"--user-data-dir="+profile,
-		"--disable-component-update",
 		"--headless=new",
 		"--no-first-run", "--no-default-browser-check",
 		"--autoplay-policy=no-user-gesture-required",

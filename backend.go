@@ -63,11 +63,8 @@ func startBrowser(headless bool) (*exec.Cmd, error) {
 	if err != nil {
 		return nil, err
 	}
-	// Widevine is the copy inside Chrome for Testing; component updates
-	// would only download another one into the profile.
 	args := append(platformFlags(),
 		"--user-data-dir="+profileDir(),
-		"--disable-component-update",
 		"--autoplay-policy=no-user-gesture-required",
 		fmt.Sprintf("--remote-debugging-port=%d", debugPort),
 		"--remote-debugging-address=127.0.0.1",
